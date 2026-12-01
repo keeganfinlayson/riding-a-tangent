@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Riding a Tangent · v0.9</title><style>
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Riding a Tangent · v0.10</title><style>
 *{box-sizing:border-box}body{margin:0;background:#091d2c;color:#fff6df;font:15px system-ui}main{height:100svh;min-height:450px;display:grid;grid-template-rows:repeat(2,minmax(0,1fr)) auto}header{display:grid;place-items:center;position:relative;border-bottom:1px solid #68838b}h1{font:normal clamp(24px,3vw,34px) Georgia;margin:0}button,select,input{color:inherit;background:#173548;border:1px solid #69818a;border-radius:7px;padding:9px;font:inherit}button,select{cursor:pointer}button[aria-pressed=true],#play{background:#e9cf92;color:#172c36}#help{position:absolute;top:8px;z-index:2;right:15px;border-radius:50%;padding:3px;width:30px;height:30px}section{position:relative;overflow:hidden}canvas{width:100%;height:100%;display:block}#bow{position:absolute;bottom:-2px;left:50%;transform:translateX(-50%);width:min(41%,420px);height:35%;object-fit:fill;pointer-events:none}#graph{touch-action:none;cursor:grab;border-block:1px solid #55717b}#graph:active{cursor:grabbing}footer{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:12px}label{display:inline-flex;align-items:center;gap:7px}input[type=checkbox]{accent-color:#e9c573;width:18px;height:18px}.group{display:flex}.group button{border-radius:0}.group button:first-child{border-radius:7px 0 0 7px}.group button:last-child{border-radius:0 7px 7px 0}dialog{color:#fff6df;background:#112c3b;border:1px solid #77969e;border-radius:12px;max-width:min(420px,90vw)}dialog::backdrop{background:#07162499}dialog label{margin:5px 0;width:100%;justify-content:space-between}dialog input{width:65%}#status{position:absolute;left:12px;top:8px;background:#102839df;border-radius:5px;padding:4px 8px}#status:empty{display:none}@media(max-width:650px){footer{gap:7px;padding:7px;font-size:13px}footer button,select{padding:8px}#bow{width:60%}}
 .hood{position:absolute;bottom:-8%;left:20%;width:60%;height:16%;border-radius:50% 50% 0 0;background:linear-gradient(#ed8070,#bd3935 24%,#871f27);border-top:2px solid #ffae92;pointer-events:none}#coords{position:absolute;top:5px;right:10px;background:#fffaf0df;color:#30445a;padding:3px 6px;border-radius:4px;font:13px monospace}nav{position:absolute;left:8px;bottom:8px;display:flex;gap:4px}nav button{padding:5px 10px;font-size:14px}#graph.panning{cursor:move}#editor{position:fixed;z-index:5;inset:50% auto auto 50%;transform:translate(-50%,-50%);background:#112c3b;color:white;padding:18px;border:1px solid #78909c;border-radius:10px;width:min(390px,94vw);max-height:90svh;overflow:auto;box-shadow:0 8px 40px #0006}#editor label{display:flex;justify-content:space-between;margin:8px 0}#editor input{width:68%} .hood::after{content:"";position:absolute;left:50%;top:-9px;width:16px;height:9px;transform:translateX(-50%);background:linear-gradient(90deg,#475760,#f6fcff,#61747e);clip-path:polygon(38% 0,62% 0,70% 60%,100% 79%,100% 100%,0 100%,0 79%,30% 60%)}.hood::before{content:"×";position:absolute;left:50%;top:-31px;transform:translateX(-50%);box-sizing:border-box;width:25px;height:25px;border:3px solid #bacbd5;border-radius:50%;display:grid;place-items:center;color:#eff6fa;background:#52626d;font:bold 22px/18px Arial;text-shadow:0 1px 1px #263843;box-shadow:0 0 0 1px #35434a}footer{gap:7px;padding:7px}footer input{min-width:0;width:5em;padding:6px}#expr{width:clamp(90px,16vw,220px)}#curve-fields{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}#err:empty{display:none}#dash{position:absolute;right:8px;bottom:5px;display:grid;grid-template-columns:auto auto;gap:1px 7px;padding:5px 8px;border:1px solid #68818a;border-radius:5px;background:#102331ef;color:#ecf3f1;font:12px monospace;font-variant-numeric:tabular-nums}#dash output{text-align:right;min-width:7ch}footer label{gap:3px}#dash{right:auto;left:50%;bottom:0;transform:translateX(-50%);grid-template-columns:repeat(4,auto 6.6ch);gap:0 5px;align-items:center;padding:5px 17px 3px;border:2px solid #47525b;border-bottom:0;border-radius:17px 17px 0 0;background:linear-gradient(#17222b,#091117);box-shadow:0 -3px 0 #303c43,0 -4px 0 #697379;font-size:clamp(10px,1.2vw,13px);color:#c1e9de}#dash output{min-width:0}#dash span{color:#91adae}.cockpit{position:absolute;bottom:0;width:100%;height:12px;border-top:2px solid #535f65;background:linear-gradient(#343e45,#172029);pointer-events:none}.hood{margin-bottom:12px}#dash{grid-template-columns:repeat(4,auto auto)}#dash output{min-width:5ch}section:has(#sea){--cluster:clamp(48px,7.6svh,72px)}
 .hood{left:8%;width:84%;height:calc(18% + var(--pitch,0%));bottom:calc(var(--cluster) - 13px);margin:0;border-radius:50% 50% 5% 5% / 76% 76% 10% 10%;background:linear-gradient(100deg,transparent 18%,#ffd8c63b 22%,transparent 26%,transparent 74%,#ffd8c636 78%,transparent 82%),linear-gradient(#ed7460,#b63532 46%,#751d26);box-shadow:inset 0 2px 2px #ffe0bf55}
@@ -17,27 +17,8 @@
 #blind{position:absolute;inset:0;background:#10171d;opacity:0;visibility:hidden;pointer-events:none}#blind.active{opacity:1;visibility:visible}#help{z-index:3}#dash{width:clamp(320px,54%,680px);max-width:96%;height:17%;min-height:42px}#dash .dial>span{color:#faf2dd;font:700 clamp(15px,1.55vw,21px)/1.05 Georgia,serif}#dash output{display:flex;align-items:baseline;justify-content:center;font-size:clamp(12px,1.4vw,19px);line-height:1.1}#dash output b{display:inline-block;width:6ch;text-align:right;white-space:pre;font:inherit;color:#d6fff1}#dash output small{display:inline-block;width:5ch;text-align:left;padding-left:1px;font:600 .67em monospace;color:#a6dfcf}@media(max-width:550px){#dash{width:94%}}#roadFade{position:absolute;inset:0;background:#10171d;opacity:0;pointer-events:none}#dash{bottom:3.5%} .release-version{position:fixed;top:8px;left:12px;z-index:10;font:600 12px system-ui,sans-serif;color:#fff6df;background:#112c3b;padding:5px 9px;border-radius:6px;pointer-events:none}#dash{background:linear-gradient(#141d22,#354046 40%,#161d21);border:3px solid #293338;border-top-color:#566169;border-radius:15px 15px 6px 6px;box-shadow:0 -4px 0 #20292e,0 -5px 0 #758087,inset 0 2px 4px #060b0e}
 #dash .dial{background:linear-gradient(155deg,#192d30,#071317 68%);box-shadow:inset 0 2px 3px #060c10}
 #dash output b svg{width:100%;height:1.13em;vertical-align:middle;fill:#a6ffdc}
-</style><main><span class="release-version">v0.9</span><section><button id="help" aria-label="Help">?</button><canvas id="sea" aria-label="Forward view from the car"></canvas><div id="roadFade" aria-hidden="true"></div><svg style="overflow:visible" id="interior" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true">
-<defs>
-<linearGradient id="paint" x2=".13" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#f89178"/><stop offset=".27" stop-color="#c8473d"/><stop offset=".72" stop-color="#952c30"/><stop offset="1" stop-color="#542028"/></linearGradient>
-<linearGradient id="trim" x2=".1" y2="1"><stop stop-color="#889298"/><stop offset=".12" stop-color="#434e55"/><stop offset=".6" stop-color="#263039"/><stop offset="1" stop-color="#10171e"/></linearGradient>
-<linearGradient id="dashskin" x2="0" y2="1"><stop stop-color="#59636b"/><stop offset=".1" stop-color="#414c54"/><stop offset=".56" stop-color="#252f36"/><stop offset=".62" stop-color="#758087"/><stop offset=".65" stop-color="#353e46"/><stop offset="1" stop-color="#172027"/></linearGradient>
-<linearGradient id="rubber" x2=".7" y2="1"><stop stop-color="#5c646b"/><stop offset=".4" stop-color="#323a41"/><stop offset="1" stop-color="#171d21"/></linearGradient>
-</defs>
-<defs><pattern id="leatherGrain" width="6" height="5" patternUnits="userSpaceOnUse"><path d="m0 2 2-1m2 3 1-1" stroke="#abb3b4" stroke-width=".65" opacity=".25"/></pattern></defs><g id="bonnet"><path d="M-25 380 Q28 313 176 298 Q321 277 500 278 Q679 277 824 298 Q971 314 1025 380 L1040 430 H-40Z" fill="url(#paint)" stroke="#dc7665" stroke-width="2"/>
-<path d="M186 350 Q249 304 334 287 M814 350 Q751 304 666 287" fill="none" stroke="#ef947f" opacity=".64" stroke-width="2"/>
-<path d="M68 342 Q157 301 326 288 Q208 303 163 332Z M932 342 Q843 301 674 288 Q792 303 837 332Z" fill="#ffd2b5" opacity=".14"/>
-<path d="M189 349 Q248 305 334 288 M811 349 Q752 305 666 288" fill="none" stroke="#692328" stroke-width="1.4"/>
-<g id="ornament" transform="translate(500 277)" stroke-linejoin="round"><path d="M-7 1 H7 L2 -3 V-8 H-2 V-3Z" fill="#96a2a6" stroke="#475960"/><circle cy="-18" r="11" fill="#293b45" stroke="#d6e1e4" stroke-width="3"/><path d="m-5 -23 10 10 m0 -10 -10 10" stroke="#edf0ed" stroke-width="2.6"/></g></g>
-<path d="M0 -20 H19 L21 0 Q43 164 119 333 L65 371 H0Z M1000 -20 H981 L979 0 Q957 164 881 333 L935 371 H1000Z" fill="url(#trim)" stroke="#141c22" stroke-width="3"/>
-<path d="M0 327 Q112 304 254 318 Q502 339 764 318 Q901 307 1000 327 V430 H0Z" fill="#151d23"/>
-<path d="M0 339 Q108 316 245 328 Q503 347 765 328 Q890 317 1000 339 V430 H0Z" fill="url(#dashskin)"/>
-<path d="M0 339 Q108 316 245 328 Q503 347 765 328 Q890 317 1000 339 V430 H0Z" fill="url(#leatherGrain)"/>
-<path d="M8 347 Q108 323 245 335 M755 335 Q892 323 992 347" fill="none" stroke="#9d9a90" stroke-width="1.1" stroke-dasharray="4 3"/>
-<path d="M207 395 Q235 377 264 350 Q284 330 325 330 H675 Q716 330 736 350 Q764 378 793 395" fill="#28323a" stroke="#626b71" stroke-width="3"/>
-<g stroke="#141c21" stroke-width="4"><path d="M777 347 l109 -6 m-104 12 102 -6 m-95 12 91 -6"/></g>
-<g transform="translate(126 433) rotate(-8)"><ellipse rx="91" ry="76" fill="none" stroke="#141a1f" stroke-width="22"/><ellipse rx="91" ry="76" fill="none" stroke="url(#rubber)" stroke-width="16"/><path d="M-79 -24 L-36 -7 Q0 -23 37 -7 L78 -25 L66 -8 L32 12 H-32 L-65 -7Z" fill="#6c767d" stroke="#222b32" stroke-width="3"/></g>
-</svg>
+#dash{bottom:8px;width:clamp(320px,48%,640px);height:15%;max-height:64px;transform:translateX(-50%)}
+</style><main><span class="release-version">v0.10</span><section><button id="help" aria-label="Help">?</button><canvas id="sea" aria-label="View from above and behind the car"></canvas><div id="roadFade" aria-hidden="true"></div>
 <div id="dash" aria-label="Driving console"><div class="dial"><span aria-label="x"><svg aria-hidden="true" viewBox="0 0 16 19" style="display:block;height:1em;width:auto;margin:auto" fill="none" stroke="#a6ffdc" stroke-width="2" stroke-linecap="square"><path d="M2 2l5 6 M14 2L9 8 M7 10l-5 6 M9 10l5 6"/></svg></span><output id="d0"><b id="m0">—</b><small id="e0"></small></output></div><div class="dial"><span aria-label="y"><svg aria-hidden="true" viewBox="0 0 16 19" style="display:block;height:1em;width:auto;margin:auto" fill="none" stroke="#a6ffdc" stroke-width="2" stroke-linecap="square"><path d="M2 3l4 5 M14 3l-4 5 M8 10l-5 7"/></svg></span><output id="d1"><b id="m1">—</b><small id="e1"></small></output></div><div class="dial"><span aria-label="y′"><svg aria-hidden="true" viewBox="0 0 20 19" style="display:block;height:1em;width:auto;margin:auto" fill="none" stroke="#a6ffdc" stroke-width="2" stroke-linecap="square"><path d="M2 3l4 5 M14 3l-4 5 M8 10l-5 7 M18 1l-2 4"/></svg></span><output id="d2"><b id="m2">—</b><small id="e2"></small></output></div><div class="dial"><span aria-label="y″"><svg aria-hidden="true" viewBox="0 0 25 19" style="display:block;height:1em;width:auto;margin:auto" fill="none" stroke="#a6ffdc" stroke-width="2" stroke-linecap="square"><path d="M2 3l4 5 M14 3l-4 5 M8 10l-5 7 M18 1l-2 4 M23 1l-2 4"/></svg></span><output id="d3"><b id="m3">—</b><small id="e3"></small></output></div></div><div id="blind" aria-hidden="true"></div></section><section><canvas id="graph" tabindex="0" role="slider" aria-label="Car position, use arrow keys"></canvas><nav aria-label="Graph view"><select id="zoomAxis" aria-label="Axes to scale"><option value="both">Both axes</option><option value="x">x only</option><option value="y">y only</option></select><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="fit">Fit</button></nav><output id="coords"></output><span id="status" role="status"></span></section><footer><button id="play">▶ Play</button><button id="reset" type="button">Reset</button><div class="group"><button id="stationary" aria-pressed="true">Car moves</button><button id="scrolling" aria-pressed="false">Road moves</button></div><div id="curve-fields"><label>y = <input id="expr" value="x^2-1" autocomplete="off" spellcheck="false"></label><label>From <input id="lo" type="number" step="any" value="-2"></label><label>To <input id="hi" type="number" step="any" value="2"></label><button id="apply-curve">Apply</button><span id="err" role="alert"></span></div><label>Speed <input id="speed" aria-label="Level-track cruising speed in graph units per second" type="number" min="0.01" step="any" value="2"></label><select id="travel" aria-label="Travel mode"><option>Continue</option><option>Loop</option></select><label><input type="checkbox" id="line">Full tangent</label></footer></main>
 <dialog id="guide"><h2>Explore the road</h2><p>Drag the car along the curve, or switch to Road moves and pull the road beneath it. Grab the car to move it. Drag elsewhere to pan. Speed sets the level-track cruising pace. Gravity builds speed downhill; momentum carries the car into the next climb. A low-speed assist keeps it moving uphill. Choose Both axes, x only, or y only, then use +, −, pinch, or scroll to zoom. Fit restores the full interval. Arrow keys move in small steps. Space plays or pauses.</p><p>The gold segment shows the local tangent. The suspension cue uses the normal acceleration of the car along the track. It compresses in valleys and unloads over crests. Where is the car still climbing while its hood begins to lower?</p><button onclick="guide.close()">Close</button></dialog>
 <script>
@@ -100,15 +81,25 @@ function car(c,size){
  c.fillStyle='#8fbec8';c.beginPath();c.moveTo(-16,-18);c.quadraticCurveTo(-4,-31,10,-19);c.closePath();c.fill();c.fillStyle='#fff1be';c.fillRect(25,-14,5,2);c.fillStyle='#263542';c.fillRect(-11,-9,23,2);c.fillRect(-30,-19,8,2);
  c.restore();for(const offset of [-19,19]){c.fillStyle='#263442';c.beginPath();c.arc(offset,-5,5,0,tau);c.fill();c.fillStyle='#bec5c7';c.beginPath();c.arc(offset,-5,2,0,tau);c.fill();c.beginPath();const phase=wheelPhase;c.moveTo(offset-3*Math.cos(phase),-5-3*Math.sin(phase));c.lineTo(offset+3*Math.cos(phase),-5+3*Math.sin(phase));c.strokeStyle="#edf0ea";c.stroke()}
 }
+const graphCache={canvas:document.createElement("canvas")};
 function profile(g){
- const {w,h,X,Y,sx}=g,c=ctx; c.fillStyle='#fcfaf5';c.fillRect(0,0,w,h);
+ const {w,h,X,Y,sx}=g,c=ctx;
  const step=gridStep(48/sx)/5;
  function stroke(x1,y1,x2,y2,color,width=1){c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke()}
+ const key=[w,h,sx,g.sy,g.origin,mid,panY,graph.width,graph.height].join(',');
+ if(graphCache.key===key&&graphCache.fn===f){
+  c.drawImage(graphCache.canvas,0,0,w,h);
+ }else{
+ c.fillStyle='#fcfaf5';c.fillRect(0,0,w,h);
  for(let i=Math.ceil((a-g.origin/sx)/step);X(i*step)<w;i++){const u=X(i*step);stroke(u,0,u,h,i?'#dae3e8':'#263d51',i?1:3);if(i%10===0&&Math.abs(i*step-Math.round(i*step))<1e-8){c.fillStyle='#53687b';c.fillText(displayValue(i*step,true),u+3,h-5)}}
  const yStep=gridStep(48/g.sy)/5;
  for(let i=Math.ceil((mid+(panY-h*.43)/g.sy)/yStep);Y(i*yStep)>0;i++){const v=Y(i*yStep);stroke(0,v,w,v,i?'#dae3e8':'#000',i?1:3);if(i%10===0&&v<h-22){c.fillStyle='#53687b';c.fillText(displayValue(i*yStep),5,v-3)}}
  c.beginPath();let pen=false;for(let px=0;px<=w;px++){const t=a+(px-g.origin)/sx,y=Y(f(t));if(!Number.isFinite(y)||Math.abs(y)>h*4){pen=false;continue}if(pen&&!crosses(t-1/sx,t))c.lineTo(px,y);else c.moveTo(px,y);pen=true}c.strokeStyle='#216aba';c.lineWidth=2.5;c.stroke();
  for(const gap of breaks){if(Number.isFinite(gap.y)){c.beginPath();c.arc(X(gap.t),Y(gap.y),4,0,tau);c.fillStyle='#fcfaf5';c.fill();c.stroke()}}
+ graphCache.canvas.width=graph.width;graphCache.canvas.height=graph.height;
+ graphCache.canvas.getContext('2d').drawImage(graph,0,0);
+ graphCache.key=key;graphCache.fn=f;
+ }
  const px=X(x),py=Y(f(x)),m=slope(x)*g.sy/g.sx;if(!Number.isFinite(py))return;
  if(Number.isFinite(m)){const arm=35/Math.hypot(1,m);stroke(px-arm,py+m*arm,px+arm,py-m*arm,'#db9527',3)}
  if($('line').checked&&Number.isFinite(m))stroke(0,py+m*px,w,py-m*(w-px),'#d69123',2);
@@ -152,7 +143,7 @@ function panoramaLayer(c,w,h,scale,cs,sn,source){
  // The same landscape wraps behind the distant end of the grid wall.
  const pitch=Math.atan2(sn,cs),ah=skyAtlas.height;
  const sourceY=row=>ah*(.5-(pitch+Math.atan((h*.49-row)/scale))/(2*Math.PI));
- const width=Math.min(640,Math.max(2,2*Math.round(w/2))),height=Math.max(1,Math.round(h*width/w));
+ const width=Math.min(480,Math.max(2,2*Math.round(w/2))),height=Math.max(1,Math.round(h*width/w));
  if(!source.view || source.view.width!==width || source.view.height!==height){
   source.view=document.createElement('canvas');source.view.width=width;source.view.height=height;
   source.brush=source.view.getContext('2d');source.frame=source.brush.createImageData(width,height);
@@ -174,7 +165,7 @@ function panoramaLayer(c,w,h,scale,cs,sn,source){
  }
  c.drawImage(source.view,0,0,w,h);
 }
-const asphalt=Array.from({length:65},(_,i)=>'rgb('+[65+i,72+i,79+i].join(',')+')');
+
 let labelHeight=null,routeStart=-20,routeEnd=20;
 function horizontalSpeed(){const v=Number($('speed').value);return Number.isFinite(v)&&v>0?v:2}
 function eyeLift(t,grade,span){
@@ -198,27 +189,16 @@ function terrainLevels(image,shaded){
  terrain.levels.set(image,levels);return levels;
 }
 function forward(g){
- const c=ocean,w=sea.width,h=sea.height,span=current===0?tau:b-a,scale=h*.96,roadSlope=slope(x),grade=Number.isFinite(roadSlope)?roadSlope:0,theta=Math.atan(grade)*.87-.10,cs=Math.cos(theta),sn=Math.sin(theta),half=span*.055,lift=eyeLift(x,grade,span),eye=span*.033*(1+lift);
- const cabinOffset=Math.round(sea.clientHeight*.14*lift*100)/100;
- $("interior").style.transform="translateY("+cabinOffset+"px)";
- $("dash").style.transform="translate(-50%,"+cabinOffset+"px)";
+ const c=ocean,w=sea.width,h=sea.height,span=current===0?tau:b-a,scale=h*.96,roadSlope=slope(x),grade=Number.isFinite(roadSlope)?roadSlope:0,theta=Math.atan(grade)-.22,cs=Math.cos(theta),sn=Math.sin(theta),half=span*.055,lift=eyeLift(x,grade,span),eye=span*.047*(1+lift*.35);
  c.fillStyle='#f6f4ed';c.fillRect(0,0,w,h);if(!Number.isFinite(f(x)))return;
  
  const delta=span*.00015,speed=trackSpeed;
  const acceleration=(f(x+delta)-2*f(x)+f(x-delta))/(delta*delta)*speed*speed/Math.pow(Math.hypot(1,grade),3);
  const valid=Number.isFinite(acceleration)&&Number.isFinite(roadSlope)&&!crosses(x-delta,x+delta);
  const load=loadNow=valid?Math.tanh(acceleration):0;
- // The near edge stays at the cowl while the far edge changes apparent depth.
- const pitchDepth=1+.22*Math.sin(Math.atan(grade))-.45*lift;
- const hood=$('bonnet');
- hood.setAttribute('transform','translate(0 '+(350-6*load)+') scale(1 '+pitchDepth+') translate(0 -350)');
- 
- const interior=$('interior');
- const aspectCorrection=2.5*interior.clientHeight*pitchDepth/Math.max(1,interior.clientWidth);
- $('ornament').setAttribute('transform','translate(500 277) scale('+aspectCorrection+' 1)');
  const baseHeight=f(x),normalLength=Math.hypot(1,grade);
- // Maintain eye clearance perpendicular to the road, including near-vertical grades.
- const eyeX=x-eye*grade/normalLength,eyeY=baseHeight+eye/normalLength;
+ const tangentX=1/normalLength,tangentY=grade/normalLength,follow=span*.095;
+ const eyeX=x-follow*tangentX-eye*tangentY,eyeY=baseHeight-follow*tangentY+eye*tangentX;
  const depthAt=(t,y)=>(t-eyeX)*cs+(y-eyeY)*sn;
  function project(t,y,side){const dx=t-eyeX,dy=y-eyeY,depth=dx*cs+dy*sn;if(depth<span*.00005)return null;return [w*.5+scale*side/depth,h*.49-scale*(dy*cs-dx*sn)/depth]}
  function shape(points,color,fill=false,width=1){c.beginPath();if(points.some(p=>!p||!p.every(Number.isFinite)))return;
@@ -307,7 +287,7 @@ function forward(g){
  const material=ceiling?limestone:meadow;
  if((ceiling||eyeY>0)&&material.naturalWidth){
   // Rasterize the shelf into one reusable surface. Lower texture levels filter distant blades and chips.
-  const width=Math.min(w,800),height=Math.max(1,Math.round(h*width/w));
+  const width=Math.min(w,560),height=Math.max(1,Math.round(h*width/w));
   if(!terrain.image || terrain.canvas.width!==width || terrain.canvas.height!==height){
    terrain.canvas.width=width;terrain.canvas.height=height;
    terrain.image=terrain.ctx.createImageData(width,height);
@@ -368,7 +348,7 @@ function forward(g){
   const point=k=>[u[0]+k*(v[0]-u[0]),u[1]+k*(v[1]-u[1])];
   const a=point(start),b=point(end),ink=c.createLinearGradient(...a,...b);
   const pixelRatio=w/(sea.clientWidth||w);
-  const stops=Math.max(2,Math.min(40,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/32)));
+  const stops=Math.max(2,Math.min(24,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/48)));
   for(let j=0;j<=stops;j++){
    const p=point(start+(end-start)*j/stops),inv=(mid-p[0])/(scale*half);
    // Project a one-step transverse displacement and measure its normal component.
@@ -496,6 +476,37 @@ function forward(g){
  // Project the tangent along the roadside wall at eye-visible distances.
  if(Number.isFinite(roadSlope)){const length=span*.24/Math.hypot(1,grade);
  let prev=null;for(let i=0;i<=48;i++){const d=length*i/48,p=project(x+d,f(x)+grade*d,left);if(prev&&p)shape([prev,p],'#e3a025',3);prev=p}}
+ // A small rigid mesh follows the track tangent. Faces are sorted within the car only.
+ const unit=span*.012;
+ const carPoint=([along,up,side])=>{
+  const raised=up*unit-unit*.10*load;
+  return [x+along*unit*tangentX-raised*tangentY,baseHeight+along*unit*tangentY+raised*tangentX,side*unit];
+ };
+ const faces=[];
+ const face=(vertices,color)=>{
+  const world=vertices.map(carPoint);
+  faces.push({points:world.map(p=>project(...p)),depth:world.reduce((sum,p)=>sum+depthAt(p[0],p[1]),0)/world.length,color});
+ };
+ const box=(rear,front,bottom,top,width,colors,offset=0)=>{
+  const bodyFace=face; const wheelFace=(vertices,color)=>bodyFace(vertices.map(([a,b,c])=>[a,b,c+offset]),color);
+  wheelFace([[rear,bottom,-width],[rear,bottom,width],[rear,top,width],[rear,top,-width]],colors[0]);
+  wheelFace([[front,bottom,width],[front,bottom,-width],[front,top,-width],[front,top,width]],colors[1]);
+  wheelFace([[rear,top,-width],[rear,top,width],[front,top,width],[front,top,-width]],colors[2]);
+  for(const side of [-1,1])wheelFace([[rear,bottom,side*width],[front,bottom,side*width],[front,top,side*width],[rear,top,side*width]],colors[1]);
+ };
+ for(const along of [-1.25,1.25])for(const side of [-1,1]){
+  box(along-.36,along+.36,0,.68,.17,['#171b20','#252b31','#363b40'],side*.94);
+ }
+ box(-2,2,.34,.98,.94,['#9e2931','#b7383d','#df5656']);
+ face([[-.95,.98,-.85],[-.95,.98,.85],[-.55,1.72,.68],[-.55,1.72,-.68]],'#244858');
+ face([[-.55,1.72,-.68],[-.55,1.72,.68],[.62,1.72,.68],[.62,1.72,-.68]],'#e06760');
+ face([[.62,1.72,-.68],[.62,1.72,.68],[1.18,.98,.85],[1.18,.98,-.85]],'#628995');
+ for(const side of [-1,1])face([[-.95,.98,side*.85],[-.55,1.72,side*.68],[.62,1.72,side*.68],[1.18,.98,side*.85]],'#345767');
+ for(const side of [-1,1])face([[-2.01,.62,side*.87],[-2.01,.62,side*.48],[-2.01,.84,side*.48],[-2.01,.84,side*.87]],'#ffad83');
+ face([[-2.02,.36,-.91],[-2.02,.36,.91],[-2.02,.48,.91],[-2.02,.48,-.91]],'#404951');
+ faces.sort((a,b)=>b.depth-a.depth);
+ for(const face of faces)shape(face.points,face.color,true);
+
 
 
 }
@@ -549,7 +560,7 @@ function draw(){
   return;
  }
  if(pointerPaint){cancelAnimationFrame(pointerPaint);pointerPaint=0}
- const g=geometry(),dpr=Math.min(devicePixelRatio,3);if(graph.width!==Math.round(g.w*dpr)||graph.height!==Math.round(g.h*dpr)){graph.width=Math.round(g.w*dpr);graph.height=Math.round(g.h*dpr)}ctx.setTransform(dpr,0,0,dpr,0,0);const ratio=Math.min(dpr,1600/sea.clientWidth,860/sea.clientHeight);let sw=Math.max(1,Math.round(sea.clientWidth*ratio)),sh=Math.max(1,Math.round(sea.clientHeight*ratio));if(sea.width!==sw||sea.height!==sh){sea.width=sw;sea.height=sh}const hidden=performance.now()<blindUntil||!Number.isFinite(f(x))||breaks.some(q=>!Number.isFinite(q.y)&&Math.abs(x-q.t)<(b-a)*1e-8);
+ const g=geometry(),dpr=Math.min(devicePixelRatio,2);if(graph.width!==Math.round(g.w*dpr)||graph.height!==Math.round(g.h*dpr)){graph.width=Math.round(g.w*dpr);graph.height=Math.round(g.h*dpr)}ctx.setTransform(dpr,0,0,dpr,0,0);const ratio=Math.min(dpr,1100/sea.clientWidth,620/sea.clientHeight);let sw=Math.max(1,Math.round(sea.clientWidth*ratio)),sh=Math.max(1,Math.round(sea.clientHeight*ratio));if(sea.width!==sw||sea.height!==sh){sea.width=sw;sea.height=sh}const hidden=performance.now()<blindUntil||!Number.isFinite(f(x))||breaks.some(q=>!Number.isFinite(q.y)&&Math.abs(x-q.t)<(b-a)*1e-8);
  $('blind').className=hidden?'active':'';if(!hidden)forward(g);profile(g);const dh=(b-a)*.00015,y=f(x),m=slope(x),second=(f(x+dh)-2*y+f(x-dh))/(dh*dh);
  [x,y,m,Number.isFinite(m)&&!crosses(x-dh,x+dh)?second:NaN].forEach(updateDial);$('coords').textContent='('+displayValue(x,true)+', '+displayValue(f(x))+')';graph.setAttribute('aria-valuemin',a);graph.setAttribute('aria-valuemax',b);graph.setAttribute('aria-valuenow',x.toFixed(3));$('play').textContent=moving?'Ⅱ Pause':'▶ Play'}
 function seek(v){branchFade=null;$('roadFade').style.opacity=0;trackSpeed=horizontalSpeed();wheelPhase=0;departure=null;blindUntil=0;x=clamp(v,a,b);first=false;moving=false;$('status').textContent=Number.isFinite(f(x))?(Number.isFinite(slope(x))?'':'Tangent undefined here'):'Outside the function’s domain';draw()}
