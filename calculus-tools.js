@@ -5,11 +5,12 @@ const calculus = (() => {
   const at=(t)=>{const y=f(t),m=slope(t);return Number.isFinite(y)&&Number.isFinite(m)&&!crosses(t,t)?{x:t,y,m}:null};
   const segment=(p)=>{const d=state.length*.5/Math.hypot(1,p.m);return [[p.x-d,p.y-p.m*d],[p.x+d,p.y+p.m*d]]};
   const reset=()=>{state.points=[];state.history=[];state.elapsed=0;state.nextSample=null};
-  const keep=(p,manual=false)=>{if(!p)return false;const tol=Math.max(1e-10,state.spacing*1e-7);if(!state.points.some(q=>Math.abs(q.x-p.x)<tol)){state.points.push({...p,manual});if(state.points.length>state.limit)state.points.splice(0,state.points.length-state.limit)}return true};
+  const keep=(p,manual=false)=>{if(!p)return false;const tol=Math.max(1e-10,state.spacing*1e-7);const existing=state.points.find(q=>Math.abs(q.x-p.x)<tol);if(existing&&manual)existing.manual=true;if(!existing){state.points.push({...p,manual});if(state.points.length>state.limit)state.points.splice(0,state.points.length-state.limit)}return true};
+  const markBreak=()=>{if(state.history.length&&state.history.at(-1).break!==true)state.history.push({t:state.elapsed,break:true})};
   const record=(dt,from,to)=>{
     if(!Number.isFinite(dt+from+to)||dt<0)return;
     state.elapsed+=dt;
-    if(to<=from||crosses(from,to)||!Number.isFinite(f(from)+f(to))){state.nextSample=null;return}
+    if(to<=from||crosses(from,to)||!Number.isFinite(f(from)+f(to))){state.nextSample=null;markBreak();return}
     if(state.trail){
       // Grid is anchored to the route start, independent of frame size and camera.
       const step=state.spacing,origin=routeStart,epsilon=step*1e-8;
@@ -17,12 +18,12 @@ const calculus = (() => {
       first=Math.max(first,last-state.limit+1);
       for(let k=first;k<=last;k++)keep(at(origin+k*step));
     }
-    const p=at(to);
-    if(p&&(!state.history.length||state.elapsed-state.history.at(-1).t>=.05)){
-      state.history.push({t:state.elapsed,x:p.x,y:p.y,slope:p.m});if(state.history.length>10000)state.history.shift();
+    const y=f(to),m=slope(to);
+    if(Number.isFinite(y)&&(!state.history.length||state.elapsed-state.history.at(-1).t>=.05)){
+      state.history.push({t:state.elapsed,x:to,y,slope:Number.isFinite(m)?m:null});if(state.history.length>10000)state.history.shift();
     }
   };
-  const lines=()=>[...state.points.map(p=>({p,color:p.manual?'#9b6ddd':'#d38d31',width:2})),...(state.live&&at(x)?[{p:at(x),color:'#e3a025',width:3}]:[])];
+  const lines=()=>[...state.points.filter(p=>p.manual||state.trail).map(p=>({p,color:p.manual?'#9b6ddd':'#d38d31',width:2})),...(state.live&&at(x)?[{p:at(x),color:'#e3a025',width:3}]:[])];
   const drawGraph=(g,c)=>{
     for(const {p,color,width} of lines()){
       const [u,v]=segment(p);c.beginPath();c.moveTo(g.X(u[0]),g.Y(u[1]));c.lineTo(g.X(v[0]),g.Y(v[1]));c.strokeStyle=color;c.lineWidth=width;c.stroke();
@@ -83,5 +84,5 @@ const calculus = (() => {
     $('math-length').onchange=e=>{state.length=validPositive(e.target.value,state.length);e.target.value=state.length;redraw()};
     $('math-limit').onchange=e=>{state.limit=Math.min(200,Math.max(1,Math.round(validPositive(e.target.value,state.limit))));e.target.value=state.limit;state.points=state.points.slice(-state.limit);redraw()};
   }
-  return {state,at,segment,reset,record,drawGraph,drawRoad,oblique,bind};
+  return {state,at,segment,reset,record,markBreak,drawGraph,drawRoad,oblique,bind};
 })();
