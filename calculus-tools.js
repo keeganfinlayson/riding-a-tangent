@@ -1,16 +1,17 @@
 /* Shared spatial tools. World coordinates are x, elevation, lateral offset. */
 const calculus = (() => {
-  const state={camera:'road',live:true,trail:false,spacing:.5,length:1,limit:40,points:[],elapsed:0,history:[],nextSample:null};
+  const state={camera:'road',live:true,trail:false,spacing:.5,length:1,limit:40,points:[],elapsed:0,history:[],nextSample:null,visited:[],derivatives:false};
   const validPositive=(n,old)=>Number.isFinite(+n)&&+n>0?+n:old;
   const at=(t)=>{const y=f(t),m=slope(t);return Number.isFinite(y)&&Number.isFinite(m)&&!crosses(t,t)?{x:t,y,m}:null};
   const segment=(p)=>{const d=state.length*.5/Math.hypot(1,p.m);return [[p.x-d,p.y-p.m*d],[p.x+d,p.y+p.m*d]]};
-  const reset=()=>{state.points=[];state.history=[];state.elapsed=0;state.nextSample=null};
+  const reset=()=>{state.points=[];state.history=[];state.visited=[];state.elapsed=0;state.nextSample=null};
   const keep=(p,manual=false)=>{if(!p)return false;const tol=Math.max(1e-10,state.spacing*1e-7);const existing=state.points.find(q=>Math.abs(q.x-p.x)<tol);if(existing&&manual)existing.manual=true;if(!existing){state.points.push({...p,manual});if(state.points.length>state.limit)state.points.splice(0,state.points.length-state.limit)}return true};
   const markBreak=()=>{if(state.history.length&&state.history.at(-1).break!==true)state.history.push({t:state.elapsed,break:true})};
   const record=(dt,from,to)=>{
     if(!Number.isFinite(dt+from+to)||dt<0)return;
     state.elapsed+=dt;
     if(to<=from||crosses(from,to)||!Number.isFinite(f(from)+f(to))){state.nextSample=null;markBreak();return}
+    const lastVisit=state.visited.at(-1);if(lastVisit&&Math.abs(lastVisit[1]-from)<1e-9)lastVisit[1]=to;else{state.visited.push([from,to]);if(state.visited.length>1000)state.visited.shift()}
     if(state.trail){
       // Grid is anchored to the route start, independent of frame size and camera.
       const step=state.spacing,origin=routeStart,epsilon=step*1e-8;
@@ -64,17 +65,43 @@ const calculus = (() => {
     const m=slope(x),grade=Number.isFinite(m)?m:0,norm=Math.hypot(1,grade),unit=span*.018;
     const car=([along,up,side])=>[x+unit*(along-grade*up)/norm,y+unit*(grade*along+up)/norm,unit*side];
     const box=(l,r,b,t,q0,q1,colors)=>{const v=[[l,b,q0],[r,b,q0],[r,b,q1],[l,b,q1],[l,t,q0],[r,t,q0],[r,t,q1],[l,t,q1]].map(car);for(const [j,ids] of [[0,[0,3,7,4]],[1,[1,2,6,5]],[2,[0,1,5,4]],[2,[3,2,6,7]],[3,[4,5,6,7]]])face(ids.map(i=>v[i]),colors[j],'#17242d')};
+    if(Number.isFinite(m)){
     for(const l of [-1.2,1.2])for(const q of [-.98,.98])box(l-.36,l+.36,0,.68,q-.20,q+.20,['#171d23','#252c33','#20272d','#434b52']);
     box(-2,2,.35,.98,-.9,.9,['#922c34','#b33c44','#bf4246','#e06460']);
-    box(-.7,.72,.98,1.60,-.65,.65,['#34576a','#80a6b4','#446b7d','#dc6c65']);
+    box(-.7,.72,.98,1.60,-.65,.65,['#34576a','#80a6b4','#446b7d','#dc6c65']);}
     faces.sort((p,q)=>q.d-p.d);for(const p of faces)poly(p.p,p.color,p.edge);
     for(let i=1;i<road.length;i++){const [u,v]=road[i-1],[t,z]=road[i];if(!Number.isFinite(v+z)||crosses(u,t)||Math.abs(z-v)>span*.22)continue;for(const s of [-1,1])line([u,v,s*half*.92],[t,z,s*half*.92],'#aabac3',.7)}
     for(const {p,color,width} of lines()){const [u,v]=segment(p);line([...u,-half], [...v,-half],color,width);const q=project(p.x,p.y,-half);c.beginPath();c.arc(...q,2.5,0,tau);c.fillStyle=color;c.fill()}
     c.fillStyle='#e4eef1';c.font='12px system-ui';c.fillText('¾ VIEW · spatial geometry',w-180,22);
   }
+  function drawDerivatives(g){
+    if(!state.derivatives)return;
+    const canvas=$('derivative-graph'),w=canvas.clientWidth,h=canvas.clientHeight;if(w<1||h<1)return;
+    const dpr=Math.min(devicePixelRatio,2);if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)}
+    const c=canvas.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle='#faf8f2';c.fillRect(0,0,w,h);
+    const lo=a+(0-g.origin)/g.sx,hi=a+(g.w-g.origin)/g.sx;
+    const sampleCount=Math.max(30,Math.min(400,Math.floor(w/3))),delta=(hi-lo)/sampleCount;
+    const second=t=>{const d=Math.max(1e-8,(b-a)*.00015);if(crosses(t-d,t+d)||!Number.isFinite(slope(t)))return NaN;return (f(t+d)-2*f(t)+f(t-d))/(d*d)};
+    const rows=[{name:"f′(x) · slope",color:'#ad651b',fn:slope},{name:"f″(x) · change in slope",color:'#208478',fn:second}];
+    const visited=t=>state.visited.some(([l,r])=>t>=l-1e-10&&t<=r+1e-10);
+    rows.forEach((row,i)=>{
+      const top=i*h/2,bottom=(i+1)*h/2,innerTop=top+17,innerBottom=bottom-9;
+      const values=[];for(let k=0;k<=sampleCount;k++){const t=lo+k*delta;values.push({t,v:visited(t)?row.fn(t):NaN})}
+      const cur=row.fn(x),finite=values.map(p=>p.v).filter(Number.isFinite);if(Number.isFinite(cur))finite.push(cur);
+      let low=Math.min(0,...finite),high=Math.max(0,...finite);if(high-low<1e-8){low=-1;high=1}
+      const margin=(high-low)*.07;low-=margin;high+=margin;const Y=v=>innerBottom-(v-low)/(high-low)*(innerBottom-innerTop),X=t=>g.X(t)*w/g.w;
+      const line=(x1,y1,x2,y2,color,width=1)=>{c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.strokeStyle=color;c.lineWidth=width;c.stroke()};
+      line(0,Y(0),w,Y(0),'#a7b4bd');line(0,bottom-1,w,bottom-1,'#d1dce1');line(X(x),innerTop,X(x),innerBottom,'#627c8e');
+      c.save();c.beginPath();c.rect(0,innerTop,w,innerBottom-innerTop);c.clip();
+      let prev=null;for(const p of values){if(Number.isFinite(p.v)){if(prev&&!crosses(prev.t,p.t)&&!guidedTour.singularBetween(prev.t,p.t))line(X(prev.t),Y(prev.v),X(p.t),Y(p.v),row.color,2);prev=p}else prev=null}
+      if(Number.isFinite(cur)){c.beginPath();c.arc(X(x),Y(cur),3.5,0,tau);c.fillStyle=row.color;c.fill()}c.restore();
+      c.font='11px system-ui';c.fillStyle='#263d51';c.fillText(row.name,8,top+13);c.textAlign='right';c.fillText(Number(high.toPrecision(3))+' to '+Number(low.toPrecision(3)),w-8,top+13);c.textAlign='left';
+    });
+  }
   function bind(){
     const redraw=()=>draw();
     $('camera-view').onchange=e=>{state.camera=e.target.value;document.querySelector('main').classList.toggle('graph-only',state.camera==='graph');sea.setAttribute('aria-label',state.camera==='oblique'?'Elevated right-shoulder view':'Original road view');redraw()};
+    $('derivative-toggle').onclick=()=>{state.derivatives=!state.derivatives;$('derivative-panel').hidden=!state.derivatives;$('derivative-toggle').setAttribute('aria-pressed',state.derivatives);document.querySelector('main').classList.toggle('derivatives-visible',state.derivatives);redraw()};
     $('math-tools').onclick=()=>{$('math-dialog').showModal()};
     $('math-live').onchange=e=>{state.live=e.target.checked;redraw()};
     $('math-trail').onchange=e=>{state.trail=e.target.checked;redraw()};
@@ -84,5 +111,5 @@ const calculus = (() => {
     $('math-length').onchange=e=>{state.length=validPositive(e.target.value,state.length);e.target.value=state.length;redraw()};
     $('math-limit').onchange=e=>{state.limit=Math.min(200,Math.max(1,Math.round(validPositive(e.target.value,state.limit))));e.target.value=state.limit;state.points=state.points.slice(-state.limit);redraw()};
   }
-  return {state,at,segment,reset,record,markBreak,drawGraph,drawRoad,oblique,bind};
+  return {state,at,segment,reset,record,markBreak,drawGraph,drawRoad,drawDerivatives,oblique,bind};
 })();
