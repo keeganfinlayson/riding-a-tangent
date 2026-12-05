@@ -69,10 +69,11 @@ const guidedTour=(()=>{
     if(from<=p.x&&to>=p.x)return p.x;
     return null;
   };
+  const singularBetween=(l,r)=>!!active&&active.stops.some(p=>p.kind!=='smooth'&&p.x>=l&&p.x<=r);
   const pendingBreak=t=>{const p=active&&!arrived&&active.stops[index];return !!p&&p.kind==='break'&&Math.abs(p.x-t)<(active.hi-active.lo)*1e-7};
   const pauseAt=t=>{
     if(!active||!active.stops[index])return;
-    x=t;moving=false;arrived=true;calculus.markBreak();show();draw();
+    x=t;moving=false;arrived=true;if(exact(t)?.kind==='break')calculus.markBreak();show();draw();
   };
   const continueTour=()=>{
     if(!active)return;
@@ -118,5 +119,5 @@ const guidedTour=(()=>{
     const select=$('tour-select');for(const t of tours){const opt=document.createElement('option');opt.value=t.id;opt.textContent=t.name;select.appendChild(opt)}
     select.onchange=()=>begin(select.value);$('tour-next').onclick=continueTour;$('tour-prev').onclick=previous;$('tour-back').onclick=()=>explore(-1);$('tour-forward').onclick=()=>explore(1);$('tour-exit').onclick=clear;show();
   }
-  return {bind,clear,exact,target,pendingBreak,pauseAt,interceptPlay,drawSides,active:()=>active};
+  return {bind,clear,exact,target,pendingBreak,singularBetween,pauseAt,interceptPlay,drawSides,active:()=>active};
 })();
