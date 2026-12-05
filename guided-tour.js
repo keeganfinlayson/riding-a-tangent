@@ -69,6 +69,7 @@ const guidedTour=(()=>{
     if(from<=p.x&&to>=p.x)return p.x;
     return null;
   };
+  const pendingBreak=t=>{const p=active&&!arrived&&active.stops[index];return !!p&&p.kind==='break'&&Math.abs(p.x-t)<(active.hi-active.lo)*1e-7};
   const pauseAt=t=>{
     if(!active||!active.stops[index])return;
     x=t;moving=false;arrived=true;calculus.markBreak();show();draw();
@@ -105,7 +106,7 @@ const guidedTour=(()=>{
     continueTour();return true;
   };
   const drawSides=(g,c)=>{
-    const p=exact(x);if(!p||!p.sides||!Number.isFinite(f(x)))return;
+    const p=exact(x);if(!calculus.state.live||!p||!p.sides||!Number.isFinite(f(x)))return;
     const origin=[g.X(x),g.Y(f(x))],len=(b-a)*.12;
     for(let i=0;i<2;i++){
       const m=p.sides[i],dir=i?1:-1;
@@ -117,5 +118,5 @@ const guidedTour=(()=>{
     const select=$('tour-select');for(const t of tours){const opt=document.createElement('option');opt.value=t.id;opt.textContent=t.name;select.appendChild(opt)}
     select.onchange=()=>begin(select.value);$('tour-next').onclick=continueTour;$('tour-prev').onclick=previous;$('tour-back').onclick=()=>explore(-1);$('tour-forward').onclick=()=>explore(1);$('tour-exit').onclick=clear;show();
   }
-  return {bind,clear,exact,target,pauseAt,interceptPlay,drawSides,active:()=>active};
+  return {bind,clear,exact,target,pendingBreak,pauseAt,interceptPlay,drawSides,active:()=>active};
 })();
