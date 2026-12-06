@@ -30,7 +30,28 @@ const gpuRoad=(()=>{
  if(underground>0.5)sky=mix(vec3(.19,.18,.17),vec3(.42,.40,.35),clamp(ray.y+.5,0.0,1.0));
  if(hasSky>0.5)sky=mix(texture2D(skyTex,coord).rgb,sky,.10);
  gl_FragColor=vec4(mix(vec3(.94,.95,.94),sky,scenic),1.0);}`;
- let canvas,gl,program,skyProgram,skyBuffer,textures,carBuffers,gridBuffer,gridKey,chunkMap=new Map(),routeFn,routeSpan,routeAnchor,routeBreaks,failed=false,reason='',drawCalls=0;
+ let canvas,gl,program,skyProgram,skyBuffer,textures,carBuffers,gridBuffer,gridKey,chunkMap=new Map(),routeFn,routeSpan,routeAnchor,routeBreaks,failed=false,reason='',drawCalls=0,maxAttribs=0;
+ // Only the GPU scene changes resolution; graph and mathematical overlays stay sharp.
+ const resolutionSteps=[1,.85,.70,.55];
+ let autoStep=0,meanInterval=0,slowFrames=0,fastFrames=0,lastRender=0,previousMode='',lastWidth=0,lastHeight=0,renderWidth=0,renderHeight=0;
+ function updateResolution(now,animating,mode,width,height){
+  if(mode!==previousMode||width!==lastWidth||height!==lastHeight){
+   autoStep=0;meanInterval=0;slowFrames=fastFrames=0;lastRender=0;previousMode=mode;lastWidth=width;lastHeight=height;
+  }
+  if(mode!=='auto')return ({low:.70,medium:.85,high:1})[mode]??1;
+  if(!animating){lastRender=0;slowFrames=fastFrames=0;return resolutionSteps[autoStep]}
+  const dt=lastRender?now-lastRender:0;
+  if(dt>0&&dt<8)return resolutionSteps[autoStep];
+  lastRender=now;
+  if(dt>=8&&dt<=150){
+   meanInterval=meanInterval?meanInterval*.90+dt*.10:dt;
+   slowFrames=meanInterval>36?slowFrames+1:0;
+   fastFrames=meanInterval<22?fastFrames+1:0;
+   if(slowFrames>=24&&autoStep<resolutionSteps.length-1){autoStep++;slowFrames=fastFrames=0;meanInterval=0}
+   else if(fastFrames>=180&&autoStep>0){autoStep--;slowFrames=fastFrames=0;meanInterval=0}
+  }else if(dt>150){slowFrames=fastFrames=0;meanInterval=0}
+  return resolutionSteps[autoStep];
+ }
  const rgb=c=>{if(Array.isArray(c))return c;const h=c.match(/^#([0-9a-f]{6})$/i);if(h)return [0,2,4].map(i=>parseInt(h[1].slice(i,i+2),16)/255);const m=c.match(/rgb\(([^)]+)\)/);return m?m[1].split(',').map(Number).map(v=>v/255):[.5,.5,.5]};
  const mesh=()=>{const data=[];return {data,face:(v,c,mat=0)=>{if(v.length<3||v.some(p=>p.length!==3||!p.every(Number.isFinite)))return;const color=rgb(c);for(let k=1;k<v.length-1;k++)for(const p of [v[0],v[k],v[k+1]])data.push(...p,...color,mat)}}};
  function programOf(v,f){
@@ -97,15 +118,15 @@ const gpuRoad=(()=>{
   try{
    canvas=document.createElement('canvas');canvas.id='gpu-scene';canvas.setAttribute('aria-hidden','true');canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none';sea.before(canvas);
    gl=canvas.getContext('webgl',{alpha:false,antialias:true,depth:true,stencil:false,preserveDrawingBuffer:false,powerPreference:'low-power',failIfMajorPerformanceCaveat:true});
-   if(!gl)throw Error('Hardware-accelerated WebGL unavailable');
-   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();failed=true;reason='Graphics context lost';gl=null;hide()});
+   if(!gl)throw Error('Hardware-accelerated WebGL unavailable');maxAttribs=gl.getParameter(gl.MAX_VERTEX_ATTRIBS);
+   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();failed=true;reason='Graphics context lost';gl=null;hide();draw()});
    canvas.addEventListener('webglcontextrestored',()=>{canvas.remove();canvas=null;gl=null;failed=false;reason='';gridBuffer=null;gridKey=null;chunkMap.clear();draw()});
    program=programOf(VS,FS);skyProgram=programOf(SKYV,SKYF);skyBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,skyBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
    textures={meadow:tex(meadow,true),stone:tex(limestone,true),out:tex(panorama,false),cave:tex(cavern.panorama,false)};
    carBuffers=makeCar();return true;
   }catch(e){failed=true;reason=e.message||String(e);gl=null;hide();return false}
  }
- function hide(){if(canvas)canvas.style.display='none'}
+ function hide(){if(canvas)canvas.style.display='none';lastRender=0;slowFrames=fastFrames=0}
  function clearChunks(){for(const c of chunkMap.values()){gl.deleteBuffer(c.road.b);gl.deleteBuffer(c.land.b)}chunkMap.clear()}
  function buildChunk(k,span,anchor){
   const road=mesh(),land=mesh(),l=anchor+k*span/4,r=l+span/4,half=span*.055;
@@ -163,15 +184,16 @@ const gpuRoad=(()=>{
   // Use the same world units and grid spacing as the original spatial view.
   const step=Math.max(gridStep(48/g.sx),gridStep(span/45))/5;
   if(!(step>0)||!Number.isFinite(step))return;
-  const row=Math.round(f(x)/step),col=Math.floor(x/step),lo=col-Math.min(240,Math.ceil(span*.85/step)),hi=col+Math.min(480,Math.ceil(span*1.7/step)),key=[step,row,col,lo,hi,span,anchor].join(',');
+  // Cache in world-aligned tiles instead of rebuilding at each grid crossing.
+  const row=Math.floor(f(x)/step/12)*12,col=Math.floor(x/step/12)*12,lo=col-Math.min(240,Math.ceil(span*.85/step))-12,hi=col+Math.min(480,Math.ceil(span*1.7/step))+12,key=[step,row,col,lo,hi,span,anchor].join(',');
   if(gridKey!==key||!gridBuffer){
    if(gridBuffer)gl.deleteBuffer(gridBuffer.b);
    const data=[],q=-.055,p=(t,y)=>[(t-anchor)/span,y/span,q];
    const color=(n,major)=>n===0?[.20,.26,.29]:n<0?(major?[.69,.39,.42]:[.82,.69,.69]):(major?[.28,.48,.63]:[.67,.76,.81]);
    const line=(u,v,c)=>{data.push(...u,...c,0,...v,...c,0)};
-   const bottom=(row-50)*step,top=(row+50)*step;
+   const bottom=(row-62)*step,top=(row+62)*step;
    for(let i=lo;i<=hi;i++){const t=i*step;if(bottom<0)line(p(t,bottom),p(t,Math.min(0,top)),color(i===0?0:-1,i%5===0));if(top>0)line(p(t,Math.max(0,bottom)),p(t,top),color(i===0?0:1,i%5===0))}
-   for(let i=row-50;i<=row+50;i++)line(p(lo*step,i*step),p(hi*step,i*step),color(i,i%5===0));
+   for(let i=row-62;i<=row+62;i++)line(p(lo*step,i*step),p(hi*step,i*step),color(i,i%5===0));
    gridBuffer=buffer(data);gridKey=key;
   }
   drawMesh(gridBuffer,gl.LINES);
@@ -182,7 +204,7 @@ const gpuRoad=(()=>{
   if(!(span>0)||!Number.isFinite(y+m)||Math.abs(y/span)>500||carArrival>0||asymptoteExit()>0)return false;
   try{
    const width=sea.width,height=sea.height;if(width<2||height<2)return false;
-   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
+   const scale=updateResolution(performance.now(),moving&&!document.hidden,graphics.mode,width,height);renderWidth=Math.max(2,Math.round(width*scale));renderHeight=Math.max(2,Math.round(height*scale));if(canvas.width!==renderWidth||canvas.height!==renderHeight){canvas.width=renderWidth;canvas.height=renderHeight}
    const scenery=$('math-scenery').checked,half=span*.055,norm=Math.hypot(1,m),tx=1/norm,ty=m/norm;
    const lift=eyeLift(x,m,span),eye=span*.047*(1+lift*.35),follow=span*.095;
    const cam=oblique?chooseObliqueCamera(f,x,y,m,span,half,scenery):{yaw:0,theta:Math.atan(m)-.22,eyeX:x-follow*tx-eye*ty,eyeY:y-follow*ty+eye*tx,eyeZ:0};
@@ -190,8 +212,8 @@ const gpuRoad=(()=>{
    const anchor=routeStart,cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw),cs=Math.cos(cam.theta),sn=Math.sin(cam.theta),aspect=width/height,view=[cy,sy,cs,sn],eyeNorm=[(cam.eyeX-anchor)/span,cam.eyeY/span,cam.eyeZ/span];
    const active=chunks(span,anchor),delta=span*.00015,acc=(f(x+delta)-2*y+f(x-delta))/(delta*delta)*trackSpeed*trackSpeed/(norm**3);
    loadNow=Number.isFinite(acc)&&!crosses(x-delta,x+delta)?Math.tanh(acc):0;
-   gl.viewport(0,0,width,height);gl.clearColor(.94,.95,.94,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);drawCalls=0;
-   for(let i=0;i<gl.getParameter(gl.MAX_VERTEX_ATTRIBS);i++)gl.disableVertexAttribArray(i);
+   gl.viewport(0,0,renderWidth,renderHeight);gl.clearColor(.94,.95,.94,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);drawCalls=0;
+   for(let i=0;i<maxAttribs;i++)gl.disableVertexAttribArray(i);
    gl.useProgram(skyProgram.p);const sky=cam.eyeY<0?textures.cave:textures.out;bindTex(sky,0);
    gl.uniform1i(uniform(skyProgram,'skyTex'),0);gl.uniform4fv(uniform(skyProgram,'view'),view);gl.uniform1f(uniform(skyProgram,'aspect'),aspect);gl.uniform1f(uniform(skyProgram,'scenic'),scenery?1:0);gl.uniform1f(uniform(skyProgram,'underground'),cam.eyeY<0?1:0);gl.uniform1f(uniform(skyProgram,'hasSky'),sky.loaded?1:0);
    gl.bindBuffer(gl.ARRAY_BUFFER,skyBuffer);const sp=attr(skyProgram,'p');gl.enableVertexAttribArray(sp);gl.vertexAttribPointer(sp,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,3);drawCalls++;
@@ -212,5 +234,5 @@ const gpuRoad=(()=>{
    calculus.drawRoad(project,shape,-half);canvas.style.display='block';return true;
   }catch(e){reason=e.message||String(e);failed=true;hide();return false}
  }
- return {render,hide,get available(){return !!gl&&!failed},get reason(){return reason},get drawCalls(){return drawCalls},get chunks(){return chunkMap.size}};
+ return {render,hide,get available(){return !!gl&&!failed},get reason(){return reason},get drawCalls(){return drawCalls},get chunks(){return chunkMap.size},get resolution(){return [renderWidth,renderHeight]},get fps(){return meanInterval?Math.round(1000/meanInterval):null}};
 })();
