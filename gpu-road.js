@@ -30,7 +30,7 @@ const gpuRoad=(()=>{
  if(underground>0.5)sky=mix(vec3(.19,.18,.17),vec3(.42,.40,.35),clamp(ray.y+.5,0.0,1.0));
  if(hasSky>0.5)sky=mix(texture2D(skyTex,coord).rgb,sky,.10);
  gl_FragColor=vec4(mix(vec3(.94,.95,.94),sky,scenic),1.0);}`;
- let canvas,gl,program,skyProgram,skyBuffer,textures,carBuffers,chunkMap=new Map(),routeFn,routeSpan,routeAnchor,routeBreaks,failed=false,reason='',drawCalls=0;
+ let canvas,gl,program,skyProgram,skyBuffer,textures,carBuffers,gridBuffer,gridKey,chunkMap=new Map(),routeFn,routeSpan,routeAnchor,routeBreaks,failed=false,reason='',drawCalls=0;
  const rgb=c=>{if(Array.isArray(c))return c;const h=c.match(/^#([0-9a-f]{6})$/i);if(h)return [0,2,4].map(i=>parseInt(h[1].slice(i,i+2),16)/255);const m=c.match(/rgb\(([^)]+)\)/);return m?m[1].split(',').map(Number).map(v=>v/255):[.5,.5,.5]};
  const mesh=()=>{const data=[];return {data,face:(v,c,mat=0)=>{if(v.length<3||v.some(p=>p.length!==3||!p.every(Number.isFinite)))return;const color=rgb(c);for(let k=1;k<v.length-1;k++)for(const p of [v[0],v[k],v[k+1]])data.push(...p,...color,mat)}}};
  function programOf(v,f){
@@ -99,7 +99,7 @@ const gpuRoad=(()=>{
    gl=canvas.getContext('webgl',{alpha:false,antialias:true,depth:true,stencil:false,preserveDrawingBuffer:false,powerPreference:'low-power',failIfMajorPerformanceCaveat:true});
    if(!gl)throw Error('Hardware-accelerated WebGL unavailable');
    canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();failed=true;reason='Graphics context lost';gl=null;hide()});
-   canvas.addEventListener('webglcontextrestored',()=>{canvas.remove();canvas=null;gl=null;failed=false;chunkMap.clear();draw()});
+   canvas.addEventListener('webglcontextrestored',()=>{canvas.remove();canvas=null;gl=null;failed=false;reason='';gridBuffer=null;gridKey=null;chunkMap.clear();draw()});
    program=programOf(VS,FS);skyProgram=programOf(SKYV,SKYF);skyBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,skyBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
    textures={meadow:tex(meadow,true),stone:tex(limestone,true),out:tex(panorama,false),cave:tex(cavern.panorama,false)};
    carBuffers=makeCar();return true;
@@ -120,8 +120,8 @@ const gpuRoad=(()=>{
    if(depth<7&&(Math.abs(z-y)>span*.018||Math.abs(m-(y+z)/2)>span*.0007)){roadSegment(u,y,mid,m,depth+1);roadSegment(mid,m,v,z,depth+1);return}
    if(Math.abs(z-y)>span*.12)return;
    const rise=z-y,run=v-u,grade=rise/(Math.hypot(run,rise)||1),tone=(76+30*grade-16*Math.max(0,Math.min(1,-(y+z)/(span*.11))))/255;
-   quad(road,u,y,v,z,-half,half,[tone,tone+.028,tone+.055]);
-   const lift=span*.00012;
+   quad(road,u,y+span*.00004,v,z+span*.00004,-half,half,[tone,tone+.028,tone+.055]);
+   const lift=span*.00016;
    quad(road,u,y+lift,v,z+lift,-half,-half+span*.0015,'#4086cc');
    quad(road,u,y+lift,v,z+lift,half-span*.0015,half,'#efece0');
    if(Math.floor(mid/(span*.027))%2===0)quad(road,u,y+lift,v,z+lift,-span*.0009,span*.0009,'#fff2ca');
@@ -158,7 +158,24 @@ const gpuRoad=(()=>{
   for(const [k,c] of chunkMap)if(k<center-6||k>center+10){gl.deleteBuffer(c.road.b);gl.deleteBuffer(c.land.b);chunkMap.delete(k)}
   return keep;
  }
- function drawMesh(b){if(!b.count)return;gl.bindBuffer(gl.ARRAY_BUFFER,b.b);for(const [n,size,offset] of [['p',3,0],['rgb',3,12],['material',1,24]]){const a=attr(program,n);if(a>=0){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,size,gl.FLOAT,false,28,offset)}}gl.drawArrays(gl.TRIANGLES,0,b.count);drawCalls++}
+ function drawMesh(b,mode=gl.TRIANGLES){if(!b.count)return;gl.bindBuffer(gl.ARRAY_BUFFER,b.b);for(const [n,size,offset] of [['p',3,0],['rgb',3,12],['material',1,24]]){const a=attr(program,n);if(a>=0){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,size,gl.FLOAT,false,28,offset)}}gl.drawArrays(mode,0,b.count);drawCalls++}
+ function drawGrid(g,span,anchor){
+  // Use the same world units and grid spacing as the original spatial view.
+  const step=Math.max(gridStep(48/g.sx),gridStep(span/45))/5;
+  if(!(step>0)||!Number.isFinite(step))return;
+  const row=Math.round(f(x)/step),col=Math.floor(x/step),lo=col-Math.min(240,Math.ceil(span*.85/step)),hi=col+Math.min(480,Math.ceil(span*1.7/step)),key=[step,row,col,lo,hi,span,anchor].join(',');
+  if(gridKey!==key||!gridBuffer){
+   if(gridBuffer)gl.deleteBuffer(gridBuffer.b);
+   const data=[],q=-.055,p=(t,y)=>[(t-anchor)/span,y/span,q];
+   const color=(n,major)=>n===0?[.20,.26,.29]:n<0?(major?[.69,.39,.42]:[.82,.69,.69]):(major?[.28,.48,.63]:[.67,.76,.81]);
+   const line=(u,v,c)=>{data.push(...u,...c,0,...v,...c,0)};
+   const bottom=(row-50)*step,top=(row+50)*step;
+   for(let i=lo;i<=hi;i++){const t=i*step;if(bottom<0)line(p(t,bottom),p(t,Math.min(0,top)),color(i===0?0:-1,i%5===0));if(top>0)line(p(t,Math.max(0,bottom)),p(t,top),color(i===0?0:1,i%5===0))}
+   for(let i=row-50;i<=row+50;i++)line(p(lo*step,i*step),p(hi*step,i*step),color(i,i%5===0));
+   gridBuffer=buffer(data);gridKey=key;
+  }
+  drawMesh(gridBuffer,gl.LINES);
+ }
  function render(g,oblique){
   if(!init()||failed||!gl||gl.isContextLost())return false;
   const span=current===0?tau:b-a,y=f(x),m=slope(x);
@@ -174,6 +191,7 @@ const gpuRoad=(()=>{
    const active=chunks(span,anchor),delta=span*.00015,acc=(f(x+delta)-2*y+f(x-delta))/(delta*delta)*trackSpeed*trackSpeed/(norm**3);
    loadNow=Number.isFinite(acc)&&!crosses(x-delta,x+delta)?Math.tanh(acc):0;
    gl.viewport(0,0,width,height);gl.clearColor(.94,.95,.94,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);drawCalls=0;
+   for(let i=0;i<gl.getParameter(gl.MAX_VERTEX_ATTRIBS);i++)gl.disableVertexAttribArray(i);
    gl.useProgram(skyProgram.p);const sky=cam.eyeY<0?textures.cave:textures.out;bindTex(sky,0);
    gl.uniform1i(uniform(skyProgram,'skyTex'),0);gl.uniform4fv(uniform(skyProgram,'view'),view);gl.uniform1f(uniform(skyProgram,'aspect'),aspect);gl.uniform1f(uniform(skyProgram,'scenic'),scenery?1:0);gl.uniform1f(uniform(skyProgram,'underground'),cam.eyeY<0?1:0);gl.uniform1f(uniform(skyProgram,'hasSky'),sky.loaded?1:0);
    gl.bindBuffer(gl.ARRAY_BUFFER,skyBuffer);const sp=attr(skyProgram,'p');gl.enableVertexAttribArray(sp);gl.vertexAttribPointer(sp,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,3);drawCalls++;
@@ -182,6 +200,7 @@ const gpuRoad=(()=>{
    gl.uniform1f(uniform(program,'car'),0);gl.uniform1f(uniform(program,'wheel'),0);gl.uniform1f(uniform(program,'phase'),0);gl.uniform1f(uniform(program,'lift'),0);
    bindTex(textures.meadow,0);bindTex(textures.stone,1);gl.uniform1i(uniform(program,'meadowTex'),0);gl.uniform1i(uniform(program,'stoneTex'),1);
    if(scenery)for(const c of active)drawMesh(c.land);
+   drawGrid(g,span,anchor);
    for(const c of active)drawMesh(c.road);
    gl.uniform1f(uniform(program,'car'),1);gl.uniform3fv(uniform(program,'origin'),[(x-anchor)/span,y/span,0]);gl.uniform2fv(uniform(program,'tangent'),[tx,ty]);
    gl.uniform1f(uniform(program,'lift'),-.10*loadNow);drawMesh(carBuffers[0]);
