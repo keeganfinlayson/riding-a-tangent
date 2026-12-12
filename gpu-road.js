@@ -35,25 +35,26 @@ const gpuRoad=(()=>{
  // Only the GPU scene changes resolution; graph and mathematical overlays stay sharp.
  // Preserve native scene resolution while lowering only scenery cost first.
  const resolutionSteps=[1,1,1,.85,.70,.55],skySteps=[.80,.55,.38,.38,.38,.38];
- let skyScale=.8,detailTier=0,culled=0,triangles=0,frameSamples=[],lastStats=0;
+ let skyScale=.8,detailTier=0,culled=0,triangles=0,frameSamples=[],firstFrame=true;
  let autoStep=0,meanInterval=0,slowFrames=0,fastFrames=0,lastRender=0,previousMode='',lastWidth=0,lastHeight=0,renderWidth=0,renderHeight=0;
  function updateResolution(now,animating,mode,width,height){
   if(mode!==previousMode||width!==lastWidth||height!==lastHeight){
-   autoStep=0;meanInterval=0;slowFrames=fastFrames=0;lastRender=0;previousMode=mode;lastWidth=width;lastHeight=height;
+   autoStep=0;meanInterval=0;slowFrames=fastFrames=0;lastRender=0;frameSamples=[];previousMode=mode;lastWidth=width;lastHeight=height;
   }
-  if(mode!=='auto'){detailTier=({low:2,medium:1,high:0})[mode]??0;skyScale=({low:.38,medium:.65,high:1})[mode]??.8;return 1;}
-  if(!animating){lastRender=0;slowFrames=fastFrames=0;frameSamples=[];detailTier=Math.min(autoStep,2);skyScale=skySteps[autoStep];return resolutionSteps[autoStep]}
+  const manual=mode!=='auto';
+  const apply=()=>{detailTier=manual?(({low:2,medium:1,high:0})[mode]??0):Math.min(autoStep,2);skyScale=manual?(({low:.38,medium:.65,high:1})[mode]??.8):skySteps[autoStep];return manual?1:resolutionSteps[autoStep]};
+  if(!animating){lastRender=0;slowFrames=fastFrames=0;return apply()}
   const dt=lastRender?now-lastRender:0;
-  if(dt>0&&dt<8)return resolutionSteps[autoStep];
+  if(dt>0&&dt<8)return apply();
   lastRender=now;
   if(dt>=8&&dt<=150){
    meanInterval=meanInterval?meanInterval*.90+dt*.10:dt;frameSamples.push(dt);if(frameSamples.length>180)frameSamples.shift();
-   slowFrames=meanInterval>36?slowFrames+1:0;
-   fastFrames=meanInterval<22?fastFrames+1:0;
+   slowFrames=!manual&&meanInterval>36?slowFrames+1:0;
+   fastFrames=!manual&&meanInterval<22?fastFrames+1:0;
    if(slowFrames>=24&&autoStep<resolutionSteps.length-1){autoStep++;slowFrames=fastFrames=0;meanInterval=0}
    else if(fastFrames>=180&&autoStep>0){autoStep--;slowFrames=fastFrames=0;meanInterval=0}
   }else if(dt>150){slowFrames=fastFrames=0;meanInterval=0}
-  detailTier=Math.min(autoStep,2);skyScale=skySteps[autoStep];return resolutionSteps[autoStep];
+  return apply();
  }
  const rgb=c=>{if(Array.isArray(c))return c;const h=c.match(/^#([0-9a-f]{6})$/i);if(h)return [0,2,4].map(i=>parseInt(h[1].slice(i,i+2),16)/255);const m=c.match(/rgb\(([^)]+)\)/);return m?m[1].split(',').map(Number).map(v=>v/255):[.5,.5,.5]};
  const mesh=()=>{const data=[];return {data,face:(v,c,mat=0)=>{if(v.length<3||v.some(p=>p.length!==3||!p.every(Number.isFinite)))return;const color=rgb(c);for(let k=1;k<v.length-1;k++)for(const p of [v[0],v[k],v[k+1]])data.push(...p,...color,mat)}}};
@@ -124,7 +125,7 @@ const gpuRoad=(()=>{
    if(!gl)throw Error('Hardware-accelerated WebGL unavailable');maxAttribs=gl.getParameter(gl.MAX_VERTEX_ATTRIBS);
    canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();failed=true;reason='Graphics context lost';gl=null;hide();draw()});
    canvas.addEventListener('webglcontextrestored',()=>{canvas.remove();canvas=null;gl=null;failed=false;reason='';gridBuffer=null;gridKey=null;skyTarget=null;routeFn=null;chunkMap.clear();draw()});
-   program=programOf(VS,FS);skyProgram=programOf(SKYV,SKYF);blitProgram=programOf(SKYV,BLITF);skyBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,skyBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+   firstFrame=true;program=programOf(VS,FS);skyProgram=programOf(SKYV,SKYF);blitProgram=programOf(SKYV,BLITF);skyBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,skyBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
    textures={meadow:tex(meadow,true),stone:tex(limestone,true),out:tex(panorama,false),cave:tex(cavern.panorama,false)};
    carBuffers=makeCar();return true;
   }catch(e){failed=true;reason=e.message||String(e);gl=null;hide();return false}
@@ -249,6 +250,7 @@ const gpuRoad=(()=>{
    gl.uniform1i(uniform(skyProgram,'skyTex'),0);gl.uniform4fv(uniform(skyProgram,'view'),view);gl.uniform1f(uniform(skyProgram,'aspect'),aspect);gl.uniform1f(uniform(skyProgram,'scenic'),scenery?1:0);gl.uniform1f(uniform(skyProgram,'underground'),cam.eyeY<0?1:0);gl.uniform1f(uniform(skyProgram,'hasSky'),sky.loaded?1:0);
    drawSkyQuad(skyProgram);
    if(target){gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,renderWidth,renderHeight);gl.useProgram(blitProgram.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,target.texture);gl.uniform1i(uniform(blitProgram,'image'),0);drawSkyQuad(blitProgram)}
+   for(let i=0;i<maxAttribs;i++)gl.disableVertexAttribArray(i);
    gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.useProgram(program.p);
    gl.uniform3fv(uniform(program,'eye'),eyeNorm);gl.uniform4fv(uniform(program,'view'),view);gl.uniform1f(uniform(program,'aspect'),aspect);
    gl.uniform1f(uniform(program,'car'),0);gl.uniform1f(uniform(program,'wheel'),0);gl.uniform1f(uniform(program,'phase'),0);gl.uniform1f(uniform(program,'lift'),0);
@@ -265,7 +267,9 @@ const gpuRoad=(()=>{
    ocean.clearRect(0,0,width,height);
    const project=(t,z,q=0)=>{const dx=t-cam.eyeX,dy=z-cam.eyeY,dz=q-cam.eyeZ,along=dx*cy-dz*sy,right=dx*sy+dz*cy,depth=along*cs+dy*sn;if(depth<span*.0015)return null;return [width*.5+height*.96*right/depth,height*.49-height*.96*(dy*cs-along*sn)/depth]};
    const shape=(pts,color,fill=false,line=1)=>{if(pts.some(p=>!p||!p.every(Number.isFinite)))return;ocean.beginPath();ocean.moveTo(...pts[0]);for(const p of pts.slice(1))ocean.lineTo(...p);if(fill){ocean.closePath();ocean.fillStyle=color;ocean.fill()}else{ocean.strokeStyle=color;ocean.lineWidth=line;ocean.stroke()}};
-   calculus.drawRoad(project,shape,-half);canvas.style.display='block';return true;
+   calculus.drawRoad(project,shape,-half);
+   if(firstFrame){const code=gl.getError();if(code!==gl.NO_ERROR)throw Error('WebGL initialization draw error '+code);firstFrame=false}
+   canvas.style.display='block';return true;
   }catch(e){reason=e.message||String(e);failed=true;hide();return false}
  }
  return {render,hide,get available(){return !!gl&&!failed},get reason(){return reason},get drawCalls(){return drawCalls},get chunks(){return chunkMap.size},get resolution(){return [renderWidth,renderHeight]},get fps(){return meanInterval?Math.round(1000/meanInterval):null},get diagnostics(){const sorted=frameSamples.slice().sort((a,b)=>a-b);return {scene:[renderWidth,renderHeight],sky:Math.round(skyScale*100),tier:detailTier,fps:this.fps,p95ms:sorted.length>=20?Math.round(sorted[Math.floor((sorted.length-1)*.95)]):null,triangles,culled,chunks:chunkMap.size,calls:drawCalls,samples:sorted.length}}};
