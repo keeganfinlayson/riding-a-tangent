@@ -257,7 +257,7 @@ const gpuRoad=(()=>{
    bindTex(textures.meadow,0);bindTex(textures.stone,1);gl.uniform1i(uniform(program,'meadowTex'),0);gl.uniform1i(uniform(program,'stoneTex'),1);
    const submit=b=>{if(visible(b,eyeNorm,view,aspect))drawMesh(b);else culled++};
    if(scenery)for(const c of active)submit(c.land);
-   drawGrid(g,span,anchor);
+   drawGrid(g,routeSpan,anchor);
    const center=Math.floor((x-anchor)/(routeSpan/4));
    for(const c of active){submit(c.road);if(detailTier===0||Math.abs(c.k-center)<=(detailTier===1?3:1))submit(c.rails)}
    gl.uniform1f(uniform(program,'car'),1);gl.uniform3fv(uniform(program,'origin'),[(x-anchor)/span,y/span,0]);gl.uniform2fv(uniform(program,'tangent'),[tx,ty]);
